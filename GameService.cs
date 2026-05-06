@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using WordGuessGame.Interfaces;
+using WordGuessGame.Models;
 
 namespace WordGuessGame.Services
 {
@@ -14,22 +15,26 @@ namespace WordGuessGame.Services
         private readonly int _maxAttempts = 6;
 
         private string _targetWord;
+        private Difficulty _difficulty;
+        private Score _score;
 
         public GameService(
             IWordProvider wordProvider,
             IGuessValidator validator,
-            IFeedbackGenerator feedbackGenerator)
+            IFeedbackGenerator feedbackGenerator,
+            Difficulty difficulty = Difficulty.Medium)
         {
             _wordProvider = wordProvider;
             _validator = validator;
             _feedbackGenerator = feedbackGenerator;
+            _difficulty = difficulty;
 
-            _targetWord = _wordProvider.GetRandomWord();
+            _targetWord = _wordProvider.GetRandomWord(_difficulty);
         }
 
-        public void StartGame()
+        public Score StartGame()
         {
-            Console.WriteLine("Word Guess Game Started!");
+            Console.WriteLine($"Word Guess Game Started! (Difficulty: {_difficulty})");
 
             for (int attempt = 1; attempt <= _maxAttempts; attempt++)
             {
@@ -53,7 +58,9 @@ namespace WordGuessGame.Services
                     {
                         Console.WriteLine(GetComment(attempt));
                         Console.WriteLine("Correct Guess!");
-                        return;
+                        _score = new Score(attempt, _difficulty, true, _targetWord);
+                        Console.WriteLine(_score);
+                        return _score;
                     }
                 }
                 catch (InvalidGuessException ex)
@@ -66,6 +73,9 @@ namespace WordGuessGame.Services
             }
 
             Console.WriteLine($"Game Over! Word: {_targetWord}");
+            _score = new Score(_maxAttempts, _difficulty, false, _targetWord);
+            Console.WriteLine(_score);
+            return _score;
         }
 
         private void DisplayFeedback(string guess, string feedback)
