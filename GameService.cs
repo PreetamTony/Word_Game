@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using WordGuessGame.Interfaces;
 using WordGuessGame.Models;
+using WordGuessGame.Database;
 
 namespace WordGuessGame.Services
 {
@@ -10,13 +11,16 @@ namespace WordGuessGame.Services
         private readonly IWordProvider _wordProvider;
         private readonly IGuessValidator _validator;
         private readonly IFeedbackGenerator _feedbackGenerator;
+        private DatabaseManager _dbManager;
+        private int _userId;
+        private int _currentWordId;
 
         private readonly HashSet<string> _previousGuesses = new HashSet<string>();
         private readonly int _maxAttempts = 6;
 
         private string _targetWord;
         private Difficulty _difficulty;
-        private Score _score;
+        private Score _score = null!;
 
         public GameService(
             IWordProvider wordProvider,
@@ -28,8 +32,23 @@ namespace WordGuessGame.Services
             _validator = validator;
             _feedbackGenerator = feedbackGenerator;
             _difficulty = difficulty;
+            _dbManager = null!;
+            _userId = 0;
+            _currentWordId = 0;
 
             _targetWord = _wordProvider.GetRandomWord(_difficulty);
+            
+            // Get the word ID if using DatabaseWordProvider
+            if (_wordProvider is DatabaseWordProvider dbWordProvider)
+            {
+                _currentWordId = dbWordProvider.GetCurrentWordId();
+            }
+        }
+
+        public void SetUserContext(int userId, DatabaseManager dbManager)
+        {
+            _userId = userId;
+            _dbManager = dbManager;
         }
 
         public Score StartGame()
@@ -60,6 +79,13 @@ namespace WordGuessGame.Services
                         Console.WriteLine("Correct Guess!");
                         _score = new Score(attempt, _difficulty, true, _targetWord);
                         Console.WriteLine(_score);
+                        
+                        // Save to database if context is available
+                        if (_dbManager != null)
+                        {
+                            _dbManager.SaveGameSession(_userId, _currentWordId, attempt, _score.Points, true, _difficulty);
+                        }
+                        
                         return _score;
                     }
                 }
@@ -75,6 +101,13 @@ namespace WordGuessGame.Services
             Console.WriteLine($"Game Over! Word: {_targetWord}");
             _score = new Score(_maxAttempts, _difficulty, false, _targetWord);
             Console.WriteLine(_score);
+            
+            // Save to database if context is available
+            if (_dbManager != null)
+            {
+                _dbManager.SaveGameSession(_userId, _currentWordId, _maxAttempts, 0, false, _difficulty);
+            }
+            
             return _score;
         }
 
